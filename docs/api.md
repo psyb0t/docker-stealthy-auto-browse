@@ -250,7 +250,7 @@ Use these instead of `sleep`. They wait for **actual page state**, not arbitrary
 | `wait_for_network_idle` | `timeout`                      | Waits until no network requests have been made for 500ms. Useful for pages that load content dynamically. `timeout` defaults to 30 seconds.                    |
 | `wait_for_dom_change` | element target, `condition`, `attribute`, `timeout` | Waits for `added`, `removed`, `text` (default), `attribute`, `visible`, `hidden`, or `moved`. `attribute` is required for attribute changes. `timeout` defaults to 30 seconds, at most 300. A timeout is not an error: it returns `success: true` with `changed: false`. `added` returns `changed: true` at once when the element already exists. |
 
-`wait_for_element`, `wait_for_text`, `wait_for_url` and `wait_for_network_idle` fail with the Playwright timeout message when the timeout passes.
+`wait_for_element`, `wait_for_text`, `wait_for_url` and `wait_for_network_idle` fail with the Playwright timeout message when the timeout passes. All five waits take `timeout` in seconds, above 0 and at most 300; any other value, such as one sent in milliseconds, fails at once with `timeout must be between 0 and 300`. A wait holds the request lock, so every other action on the browser waits behind it.
 
 ### Tab management
 

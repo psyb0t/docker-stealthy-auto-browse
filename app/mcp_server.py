@@ -356,15 +356,15 @@ async def run_script(
         wait_for_element: Wait for element to reach a state.
             - selector, element_id, or role plus optional name and frames.
             - state (str): "visible" (default), "hidden", "attached", "detached".
-            - timeout (float): Max wait in seconds. Default 30.
+            - timeout (float): Max wait in seconds, above 0 and at most 300. Default 30.
         wait_for_text: Wait for text to appear on page.
             - text (str, required): Substring to wait for.
-            - timeout (float): Max wait in seconds. Default 30.
+            - timeout (float): Max wait in seconds, above 0 and at most 300. Default 30.
         wait_for_url: Wait for URL to match pattern.
             - url (str, required): URL pattern to match.
-            - timeout (float): Max wait in seconds. Default 30.
+            - timeout (float): Max wait in seconds, above 0 and at most 300. Default 30.
         wait_for_network_idle: Wait for no network activity.
-            - timeout (float): Max wait in seconds. Default 30.
+            - timeout (float): Max wait in seconds, above 0 and at most 300. Default 30.
         wait_for_dom_change: Wait for added, removed, text, attribute,
             visible, hidden, or moved changes on a shared element target.
         sleep: Pause execution.

@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 sys.path.insert(0, "/app")
 
+import browser_actions
 from browser_events import BrowserEventBus, BrowserEventError
 from dom_targets import (
     ElementRegistry,
@@ -20,9 +21,7 @@ from dom_targets import (
 def test_plain_selector_target_preserves_legacy_path() -> None:
     assert uses_plain_selector_target({"selector": "#submit"})
     assert uses_plain_selector_target({"selector": "#submit", "frames": []})
-    assert not uses_plain_selector_target(
-        {"selector": "#submit", "frames": ["iframe"]}
-    )
+    assert not uses_plain_selector_target({"selector": "#submit", "frames": ["iframe"]})
     assert not uses_plain_selector_target({"element_id": "element-reference"})
     assert not uses_plain_selector_target({"role": "button"})
 
@@ -125,7 +124,26 @@ def test_target_validation_and_frame_role_chain() -> None:
     asyncio.run(exercise())
 
 
+def test_wait_timeouts_are_bounded() -> None:
+    cases = [
+        ({}, 30_000),
+        ({"timeout": 5}, 5_000),
+        ({"timeout": "2.5"}, 2_500),
+        ({"timeout": 300}, 300_000),
+        ({"timeout": 0}, None),
+        ({"timeout": -1}, None),
+        ({"timeout": 300.5}, None),
+        ({"timeout": 15000}, None),
+        ({"timeout": "soon"}, None),
+        ({"timeout": None}, None),
+    ]
+    for cmd, expected in cases:
+        actual = browser_actions._wait_timeout_ms(cmd)
+        assert actual == expected, f"{cmd}: expected {expected}, got {actual}"
+
+
 if __name__ == "__main__":
+    test_wait_timeouts_are_bounded()
     test_event_bus_filters_and_bounds()
     test_event_bus_waits_and_validates()
     test_registry_rejects_stale_and_wrong_page()

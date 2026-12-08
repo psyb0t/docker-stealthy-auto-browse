@@ -175,6 +175,11 @@ NAVIGATION_RETRY_DELAY_DEFAULT_SECONDS = 1.0
 
 _NAVIGATION_MIN_TIMEOUT_SECONDS = 0.1
 _NAVIGATION_MAX_TIMEOUT_SECONDS = 120.0
+# The longest timeout a wait action accepts. A wait holds the request lock, so
+# an unbounded one (a timeout sent in milliseconds instead of seconds) would
+# stall every other action on the browser for hours.
+_WAIT_MAX_TIMEOUT_SECONDS = 300
+_WAIT_TIMEOUT_ERROR = f"timeout must be between 0 and {_WAIT_MAX_TIMEOUT_SECONDS}"
 _NAVIGATION_MIN_RETRY_COUNT = 0
 _NAVIGATION_MAX_RETRY_COUNT = 2
 _NAVIGATION_MIN_RETRY_DELAY_SECONDS = 0.0
@@ -745,6 +750,18 @@ def _target_point_command(command: dict[str, Any], box: dict[str, float]) -> dic
 # =============================================================================
 # ACTION DISPATCH
 # =============================================================================
+
+
+def _wait_timeout_ms(cmd: dict, default: float = 30) -> int | None:
+    """The request's wait timeout in milliseconds, or None when it is not a
+    number of seconds above 0 and at most _WAIT_MAX_TIMEOUT_SECONDS."""
+    try:
+        timeout_ms = int(float(cmd.get("timeout", default)) * 1000)
+    except (TypeError, ValueError):
+        return None
+    if timeout_ms < 1 or timeout_ms > _WAIT_MAX_TIMEOUT_SECONDS * 1000:
+        return None
+    return timeout_ms
 
 
 async def _dispatch_action_inner(cmd: dict) -> dict:
@@ -1672,12 +1689,9 @@ async def _dispatch_action_inner(cmd: dict) -> dict:
             return make_response(False, error="invalid DOM change condition")
         if condition == "attribute" and not isinstance(cmd.get("attribute"), str):
             return make_response(False, error="attribute is required for attribute changes")
-        try:
-            timeout_ms = int(float(cmd.get("timeout", 30)) * 1000)
-        except (TypeError, ValueError):
-            return make_response(False, error="timeout must be a number")
-        if timeout_ms < 1 or timeout_ms > 300_000:
-            return make_response(False, error="timeout must be between 0 and 300")
+        timeout_ms = _wait_timeout_ms(cmd)
+        if timeout_ms is None:
+            return make_response(False, error=_WAIT_TIMEOUT_ERROR)
         try:
             target = await resolve_target(page, cmd, element_registry)
         except TargetError as error:
@@ -1916,7 +1930,9 @@ async def _dispatch_action_inner(cmd: dict) -> dict:
 
     if action == "wait_for_element":
         state = cmd.get("state", "visible")
-        timeout = cmd.get("timeout", 30)
+        timeout_ms = _wait_timeout_ms(cmd)
+        if timeout_ms is None:
+            return make_response(False, error=_WAIT_TIMEOUT_ERROR)
         try:
             if cmd.get("element_id"):
                 target = await resolve_target(page, cmd, element_registry)
@@ -1935,18 +1951,20 @@ async def _dispatch_action_inner(cmd: dict) -> dict:
                     raise TargetError("one of selector, element_id, or role is required")
         except TargetError as error:
             return make_response(False, error=str(error))
-        await target.wait_for(state=state, timeout=int(float(timeout) * 1000))
+        await target.wait_for(state=state, timeout=timeout_ms)
         return make_response(True, {"state": state})
 
     if action == "wait_for_text":
         text = cmd.get("text", "")
         if not text:
             return make_response(False, error="text required")
-        timeout = cmd.get("timeout", 30)
+        timeout_ms = _wait_timeout_ms(cmd)
+        if timeout_ms is None:
+            return make_response(False, error=_WAIT_TIMEOUT_ERROR)
         escaped = text.replace("\\", "\\\\").replace("'", "\\'")
         await page.wait_for_function(
             f"document.body.innerText.includes('{escaped}')",
-            timeout=int(float(timeout) * 1000),
+            timeout=timeout_ms,
         )
         return make_response(True, {"text": text, "found": True})
 
@@ -1954,14 +1972,18 @@ async def _dispatch_action_inner(cmd: dict) -> dict:
         pattern = cmd.get("url", "")
         if not pattern:
             return make_response(False, error="url required")
-        timeout = cmd.get("timeout", 30)
-        await page.wait_for_url(pattern, timeout=int(float(timeout) * 1000))
+        timeout_ms = _wait_timeout_ms(cmd)
+        if timeout_ms is None:
+            return make_response(False, error=_WAIT_TIMEOUT_ERROR)
+        await page.wait_for_url(pattern, timeout=timeout_ms)
         return make_response(True, {"url": page.url})
 
     if action == "wait_for_network_idle":
-        timeout = cmd.get("timeout", 30)
+        timeout_ms = _wait_timeout_ms(cmd)
+        if timeout_ms is None:
+            return make_response(False, error=_WAIT_TIMEOUT_ERROR)
         await page.wait_for_load_state(
-            "networkidle", timeout=int(float(timeout) * 1000)
+            "networkidle", timeout=timeout_ms
         )
         return make_response(True, {"idle": True})
 

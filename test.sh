@@ -100,6 +100,7 @@ MAIN_TESTS=(
     test_upload_file
     # test_waits.sh
     test_waits
+    test_wait_timeout_bounds
     # test_recording.sh
     test_recording_viewport_uses_calibration
     test_recording_viewport_follows_fullscreen

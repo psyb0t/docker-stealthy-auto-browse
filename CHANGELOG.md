@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.9.6] 2026-12-08
+
+### Fixed
+
+- An HTTP action whose client disconnected kept running and held the request lock, so every later action on the browser waited behind it with no error. The base image is now auto-linux-desk 0.5.1, which cancels the action when its client disconnects and runs the next request.
+- `wait_for_element`, `wait_for_text`, `wait_for_url` and `wait_for_network_idle` accepted any `timeout`. One sent in milliseconds (`15000` meaning 15 seconds) became a wait of over four hours that held the request lock, so every other action on the browser hung with no error. Like `wait_for_dom_change`, they now take seconds above 0 and at most 300 and refuse anything else at once with `timeout must be between 0 and 300`. `wait_for_dom_change` reports a timeout that is not a number with the same message.
+
 ## [3.9.5] 2026-11-27
 
 ### Changed
