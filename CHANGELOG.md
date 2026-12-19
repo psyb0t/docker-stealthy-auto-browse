@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.9.7] 2026-12-19
+
+### Fixed
+
+- A scroll, typed text or pause that was cancelled, for example because its client disconnected, kept driving the display in a background thread after the request lock was released. The next action then raced it and the browser hung with no error. The base image is now auto-linux-desk 0.5.2, which stops that thread and waits for it before the lock is released.
+
 ## [3.9.6] 2026-12-08
 
 ### Fixed

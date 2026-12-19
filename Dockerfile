@@ -5,7 +5,7 @@
 # Bump both together, then re-resolve the digest with:
 #   docker buildx imagetools inspect psyb0t/auto-linux-desk:vX.Y.Z --format '{{.Manifest.Digest}}'
 # For a local base build, pass --build-arg BASE_IMAGE=psyb0t/auto-linux-desk:local.
-ARG BASE_IMAGE=psyb0t/auto-linux-desk:v0.5.1@sha256:cc3dd2ba2be5da24c228cc34fa28badf4fcdea988fb766996a99364b0e22e843
+ARG BASE_IMAGE=psyb0t/auto-linux-desk:v0.5.2@sha256:d6ab8a06e836b1e8f82d608c1c2e75362f7e9e1908e2afbfe6543968402d0964
 FROM ${BASE_IMAGE}
 
 # MCP Registry ownership label (replaces the base image's).
