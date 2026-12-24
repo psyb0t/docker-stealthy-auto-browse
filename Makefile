@@ -104,6 +104,7 @@ test-unit: dev-image ## Run in-process Python unit tests.
 	$(DEV_RUN) python tests/test_navigation_options.py
 	$(DEV_RUN) python tests/test_install_extensions.py
 	$(DEV_RUN) python tests/test_addon_exclusion.py
+	$(DEV_RUN) python tests/test_ublock_lists.py
 	$(DEV_RUN) python tests/test_captcha_solver.py
 	$(DEV_RUN) python tests/test_fingerprint_config.py
 	$(DEV_RUN) python tests/test_browser_primitives.py

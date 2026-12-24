@@ -126,11 +126,14 @@ def test_main_writes_policies_next_to_the_launched_browser() -> None:
             f"policies.json was not written next to camoufox-bin in {browser_dir}"
         )
 
-        settings = json.loads(policies_file.read_text())["policies"][
-            "ExtensionSettings"
-        ]
+        policies = json.loads(policies_file.read_text())["policies"]
+        settings = policies["ExtensionSettings"]
         for extension in installer.EXTENSIONS:
             assert settings[extension["id"]]["installation_mode"] == "force_installed"
+        # uBlock's own list updates must stay off.
+        assert policies["3rdparty"]["Extensions"] == {
+            "uBlock0@raymondhill.net": {"userSettings": [["autoUpdate", "false"]]}
+        }
 
 
 def main_test() -> None:

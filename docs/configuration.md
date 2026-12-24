@@ -223,6 +223,10 @@ Pre-installed in every container:
 | **ClearURLs**       | Strips tracking parameters from URLs (utm_source, fbclid, gclid, etc.) so your navigation doesn't leak referral data.                                  |
 | **Consent-O-Matic** | Automatically handles cookie consent popups. It clicks "reject all" or minimal consent so you don't have to deal with them.                            |
 
+Each container start downloads the current uBlock Origin filter lists before it opens the browser. The downloads go through `PROXY_URL` when it is set and take at most 20 seconds. A list that cannot be downloaded stays at the copy already installed, and the browser starts either way. uBlock Origin's own automatic list updates are turned off, because they run beside the browser and can take gigabytes of memory. To pick up newer lists in a container that has been running for a long time, restart it.
+
+Adding the lists changes the uBlock Origin package, so it no longer carries Mozilla's signature. The browser is configured to accept unsigned extensions for that reason. Only install extensions you trust.
+
 Want to add more? Mount a persistent profile and install them through the browser:
 
 1. Run with `-v ./my-profile:/userdata`

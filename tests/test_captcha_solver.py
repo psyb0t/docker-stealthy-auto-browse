@@ -121,7 +121,8 @@ def _provider_tree(root: Path, provider: str) -> None:
     elif provider == captcha_solver.PROVIDER_2CAPTCHA:
         (root / "common").mkdir()
         (root / "common" / "config.js").write_text(
-            "  apiKey: null,\n  autoSolveRecaptchaV2: false,\n",
+            "var Config={default:{apiKey:null,autoSolveRecaptchaV2:!1,"
+            "autoSolveCaptchaFox:!1,useProxy:!1}};",
             encoding="utf-8",
         )
 
@@ -140,7 +141,10 @@ def test_every_extension_configurer() -> None:
             )
             assert json.dumps(FAKE_KEY)[1:-1] in combined
             if provider == captcha_solver.PROVIDER_2CAPTCHA:
-                assert "autoSolveRecaptchaV2: true" in combined
+                assert (
+                    "autoSolveRecaptchaV2:true,autoSolveCaptchaFox:true,useProxy:!1"
+                    in combined
+                )
 
 
 def _archive(provider: str) -> bytes:

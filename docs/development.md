@@ -48,6 +48,7 @@ The image is built on [auto-linux-desk](https://psyb0t.github.io/docker-auto-lin
 | [app/dom_targets.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/dom_targets.py) | Element targets, frame chains and element references. |
 | [app/challenge_detector.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/challenge_detector.py) | Read-only challenge detection. |
 | [app/captcha_solver.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/captcha_solver.py) | Optional CAPTCHA solver configuration, extensions and the Anti-Captcha API. |
+| [app/ublock_lists.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/ublock_lists.py) | The uBlock Origin filter list refresh before the browser starts. |
 | [app/loaders.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/loaders.py) | URL-matched page loaders. |
 | [app/get_elements.js](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/get_elements.js) | The interactive element scan. |
 | [app/main.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/main.py), [app/browser_events.py](https://github.com/psyb0t/docker-stealthy-auto-browse/blob/main/app/browser_events.py) | Compatibility shims: the old start command and old event names. |

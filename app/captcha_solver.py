@@ -163,15 +163,15 @@ def _configure_2captcha(root: Path, api_key: str | None) -> None:
     path = root / "common" / "config.js"
     _replace_javascript_value(
         path,
-        r"(?m)^(\s*apiKey:\s*)null(,\s*)$",
+        r"(\bapiKey:)null(,)",
         json.dumps(api_key or ""),
         "2Captcha extension configuration",
     )
     try:
         source = path.read_text(encoding="utf-8")
         updated, count = re.subn(
-            r"(?m)^(\s*autoSolve[A-Za-z0-9_]+:\s*)false(,\s*)$",
-            r"\g<1>true\g<2>",
+            r"(\bautoSolve[A-Za-z0-9_]+:)!1\b",
+            r"\g<1>true",
             source,
         )
         if count < 1:
@@ -199,61 +199,61 @@ _EXTENSION_SPECS = {
     ),
     PROVIDER_CAPSOLVER: ExtensionSpec(
         provider=PROVIDER_CAPSOLVER,
-        version="1.17.1",
+        version="1.17.2",
         url=(
             "https://github.com/capsolver/capsolver-browser-extension/releases/download/"
-            "v1.17.1/CapSolver.Browser.Extension-firefox-v1.17.1.zip"
+            "v1.17.2/CapSolver.Browser.Extension-firefox-v1.17.2.zip"
         ),
-        archive_bytes=1_930_698,
-        sha256="7dfde02597e11fbb648ecbd23047999d11c5902cfeef901d95f2753cc71ffbd9",
+        archive_bytes=1_930_821,
+        sha256="d29caddc7d08482fdd6da1d5816c8888195287fbd37ddc3b82c934d7536fea1b",
         extension_id="support@capsolver.com",
         configure=_configure_capsolver,
     ),
     PROVIDER_CAPMONSTER: ExtensionSpec(
         provider=PROVIDER_CAPMONSTER,
-        version="1.4.0",
+        version="1.4.6",
         url=(
-            "https://addons.mozilla.org/firefox/downloads/file/5074670/"
-            "capmonster_cloud-1.4.0.xpi"
+            "https://addons.mozilla.org/firefox/downloads/file/5400494/"
+            "capmonster_cloud-1.4.6.xpi"
         ),
-        archive_bytes=1_952_484,
-        sha256="ed16576f17ecf8e7eda2fb1c8190adaceccbede68f6858408a6e095d746896cf",
+        archive_bytes=2_026_537,
+        sha256="e9afb90259dc178a641cd7a59bae7b44c8bd81632f2df108f9032b4e8ae8d70b",
         extension_id="capmonser-cloud-ext-fire@zennolab.com",
         configure=_configure_capmonster,
     ),
     PROVIDER_NOCAPTCHAAI: ExtensionSpec(
         provider=PROVIDER_NOCAPTCHAAI,
-        version="1.4.8",
+        version="1.5.0",
         url=(
-            "https://addons.mozilla.org/firefox/downloads/file/5020019/"
-            "nocaptcha_ai_captcha_solver-1.4.8.xpi"
+            "https://addons.mozilla.org/firefox/downloads/file/5368920/"
+            "nocaptcha_ai_captcha_solver-1.5.0.xpi"
         ),
-        archive_bytes=649_496,
-        sha256="1e6efc6738bc7523e00d515211ec911cd6a9872ab97371370b04f76162ca6908",
+        archive_bytes=1_022_147,
+        sha256="5a7525c8019f37af2885d77afb199984a2c203c1c211dcac4260ccf6f29d28c5",
         extension_id="addon@nocaptchaai.com",
         configure=_configure_nocaptchaai,
     ),
     PROVIDER_YESCAPTCHA: ExtensionSpec(
         provider=PROVIDER_YESCAPTCHA,
-        version="0.4.3",
+        version="0.4.11",
         url=(
-            "https://addons.mozilla.org/firefox/downloads/file/4846007/"
-            "yescaptcha_assistant-0.4.3.xpi"
+            "https://addons.mozilla.org/firefox/downloads/file/5298765/"
+            "yescaptcha_assistant-0.4.11.xpi"
         ),
-        archive_bytes=946_908,
-        sha256="c5562070043d8d66fd23231d4ea4166aaf04f0aa1ee37a0aa565e56b6dc5b627",
+        archive_bytes=1_210_341,
+        sha256="4c3477b6b5fee9a4f5cd067d9d763ce18565ba60bd29fbca53510872dfaafccf",
         extension_id="{defcf59e-d157-44f0-b224-4b1f78f85e46}",
         configure=_configure_yescaptcha,
     ),
     PROVIDER_2CAPTCHA: ExtensionSpec(
         provider=PROVIDER_2CAPTCHA,
-        version="3.7.1",
+        version="3.7.6",
         url=(
-            "https://addons.mozilla.org/firefox/downloads/file/4353807/"
-            "2captcha_solver-3.7.1.xpi"
+            "https://addons.mozilla.org/firefox/downloads/file/5204457/"
+            "2captcha_solver-3.7.6.xpi"
         ),
-        archive_bytes=452_148,
-        sha256="182d1e7225553d14d97a88e6b864562e97e9759509290a31df5d5f88797653c5",
+        archive_bytes=149_386,
+        sha256="3da4cfd215e68a334bedb2eee99f053f256bc7c29a934be2813912cabd53236e",
         extension_id="{f8b523da-039a-46c6-8782-cb2cb84f2697}",
         configure=_configure_2captcha,
     ),

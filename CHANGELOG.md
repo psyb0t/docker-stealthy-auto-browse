@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.9.9] 2026-12-24
+
+### Changed
+
+- Each container start now downloads the current uBlock Origin filter lists before it opens the browser, so blocking stays up to date without a new image. Saved profiles get them too. The downloads go through `PROXY_URL` when it is set and take at most 20 seconds. A list that cannot be downloaded stays at the copy already installed, and the browser starts either way. uBlock Origin's settings and your own filters in a saved profile are kept.
+- The browser now accepts unsigned extensions, because refreshing the lists removes Mozilla's signature from uBlock Origin. Only install extensions you trust.
+- Updated the default extensions: uBlock Origin 1.77.4, LocalCDN 2.6.87 and ClearURLs 1.28.0.
+- Updated the optional CAPTCHA solver extensions: CapSolver 1.17.2, CapMonster Cloud 1.4.6, noCaptchaAI 1.5.0, YesCaptcha 0.4.11 and 2Captcha 3.7.6.
+
+### Fixed
+
+- Most fresh browsers used up to 3.3 GB of memory shortly after starting, enough to be killed under a 2 or 3 GB limit. uBlock Origin was updating its filter lists while the browser ran, and one of them had grown to 30 MB. Its own updates are now off, because the lists are refreshed before the start. In 8 fresh starts, the whole container peaked at 1.1 GB each time.
+
 ## [3.9.8] 2026-12-24
 
 ### Fixed

@@ -16,24 +16,29 @@ CAMOUFOX_CONFIG_FILE = "config.json"
 CAMOUFOX_ACTIVE_VERSION_KEY = "active_version"
 CAMOUFOX_BINARY = "camoufox-bin"
 
+UBLOCK_EXTENSION_ID = "uBlock0@raymondhill.net"
+# uBlock's own list updates run beside the browser and can take gigabytes of
+# memory. app/ublock_lists.py refreshes the lists before each start instead.
+UBLOCK_POLICY = {"userSettings": [["autoUpdate", "false"]]}
+
 EXTENSIONS = [
     {
-        "id": "uBlock0@raymondhill.net",
+        "id": UBLOCK_EXTENSION_ID,
         "name": "uBlock Origin",
-        "url": "https://addons.mozilla.org/firefox/downloads/file/4629131/ublock_origin-1.68.0.xpi",
-        "sha256": "5caf4abda494018841222a12156919bbdd8cad82a783c38c36b22dd642704315",
+        "url": "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi",
+        "sha256": "5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a",
     },
     {
         "id": "{b86e4813-687a-43e6-ab65-0bde4ab75758}",
         "name": "LocalCDN",
-        "url": "https://addons.mozilla.org/firefox/downloads/file/4582489/localcdn_fork_of_decentraleyes-2.6.82.xpi",
-        "sha256": "2106e0826419eb1877d99c689b9c198bd483bfffab6ab9c3242b3fad674f325c",
+        "url": "https://addons.mozilla.org/firefox/downloads/file/5189789/localcdn_fork_of_decentraleyes-2.6.87.xpi",
+        "sha256": "e5a1dd02166c487f0409cd09df8dddb04ab0e4aeb432eeae5330501c615e2dc8",
     },
     {
         "id": "{74145f27-f039-47ce-a470-a662b129930a}",
         "name": "ClearURLs",
-        "url": "https://addons.mozilla.org/firefox/downloads/file/4432106/clearurls-1.27.3.xpi",
-        "sha256": "54926b6e4274d5935a5fc0daa6320f1d371e3d2f1a5877467ca3ab22a65c4f20",
+        "url": "https://addons.mozilla.org/firefox/downloads/file/5286652/clearurls-1.28.0.xpi",
+        "sha256": "693601ba1f21c6940374f76acc2dd4bd3201869b0fe10ab1b927b593ee2508d1",
     },
     {
         "id": "gdpr@cavi.au.dk",
@@ -129,6 +134,9 @@ def main() -> None:
             "install_url": f"file://{ext_path}",
         }
         print(f"Installed {ext['name']} ({ext['id']})")
+
+    extension_policies = policies["policies"].setdefault("3rdparty", {})
+    extension_policies.setdefault("Extensions", {})[UBLOCK_EXTENSION_ID] = UBLOCK_POLICY
 
     with open(policies_file, "w") as f:
         json.dump(policies, f, indent=2)

@@ -26,6 +26,7 @@ from captcha_solver import (
     prepare_captcha_solver_addon,
     solve_captcha_task,
 )
+from ublock_lists import refresh_ublock_lists
 
 log = get_logger(__name__)
 
@@ -57,10 +58,15 @@ MAIN_WORLD_PREFIX = "mw:"
 
 _CAMOUFOX_TARGET_OS = "lin"
 _FINGERPRINT_OS = "linux"
-# Camoufox grants no user activation to evaluate calls, so enter_fullscreen's
-# requestFullscreen() would be refused. This lifts that one gesture check; it
-# does not mark the page as user-activated.
-_FIREFOX_PREFS = {"full-screen-api.allow-trusted-requests-only": False}
+_FIREFOX_PREFS = {
+    # Camoufox grants no user activation to evaluate calls, so enter_fullscreen's
+    # requestFullscreen() would be refused. This lifts that one gesture check; it
+    # does not mark the page as user-activated.
+    "full-screen-api.allow-trusted-requests-only": False,
+    # uBlock Origin loses its Mozilla signature when its filter lists are
+    # refreshed (ublock_lists.py).
+    "xpinstall.signatures.required": False,
+}
 _VIRTUAL_MEDIA_FIREFOX_PREFS = {
     "media.captureStream.enabled": True,
     "media.devices.insecure.enabled": True,
@@ -198,9 +204,7 @@ VIRTUAL_MEDIA_STATE_URL = f"{VIRTUAL_MEDIA_ORIGIN}/state"
 VIRTUAL_MEDIA_UPLOAD_MAX_BYTES_DEFAULT = 50 * 1024 * 1024
 _VIRTUAL_MEDIA_CAMERA = "camera"
 _VIRTUAL_MEDIA_MICROPHONE = "microphone"
-_VIRTUAL_MEDIA_KINDS = frozenset(
-    {_VIRTUAL_MEDIA_CAMERA, _VIRTUAL_MEDIA_MICROPHONE}
-)
+_VIRTUAL_MEDIA_KINDS = frozenset({_VIRTUAL_MEDIA_CAMERA, _VIRTUAL_MEDIA_MICROPHONE})
 _VIRTUAL_MEDIA_ROUTE_KINDS = {
     "/camera": _VIRTUAL_MEDIA_CAMERA,
     "/microphone": _VIRTUAL_MEDIA_MICROPHONE,
@@ -504,7 +508,9 @@ def _virtual_media_directory() -> Path:
     try:
         media_dir = VIRTUAL_MEDIA_DIR.resolve(strict=True)
     except OSError as error:
-        raise BrowserError(f"VIRTUAL_MEDIA_DIR could not be resolved: {error}") from error
+        raise BrowserError(
+            f"VIRTUAL_MEDIA_DIR could not be resolved: {error}"
+        ) from error
     if not media_dir.is_dir():
         raise BrowserError("VIRTUAL_MEDIA_DIR must name a directory")
     return media_dir
@@ -515,11 +521,17 @@ def _resolve_virtual_media_source(
     media_dir: Path | None = None,
 ) -> Path:
     """Resolve a relative, regular media file without allowing root escape."""
-    if not isinstance(source_name, str) or not source_name or source_name != source_name.strip():
+    if (
+        not isinstance(source_name, str)
+        or not source_name
+        or source_name != source_name.strip()
+    ):
         raise BrowserError("virtual media source must be a non-empty relative path")
 
     requested = Path(source_name)
-    if requested.is_absolute() or any(part in {"", ".", ".."} for part in requested.parts):
+    if requested.is_absolute() or any(
+        part in {"", ".", ".."} for part in requested.parts
+    ):
         raise BrowserError("virtual media source must be a safe relative path")
 
     root = media_dir or _virtual_media_directory()
@@ -528,7 +540,9 @@ def _resolve_virtual_media_source(
     except (OSError, RuntimeError) as error:
         raise BrowserError("virtual media source could not be resolved") from error
     if not resolved.is_relative_to(root) or not resolved.is_file():
-        raise BrowserError("virtual media source must be a regular file inside VIRTUAL_MEDIA_DIR")
+        raise BrowserError(
+            "virtual media source must be a regular file inside VIRTUAL_MEDIA_DIR"
+        )
     return resolved
 
 
@@ -548,7 +562,9 @@ def _virtual_media_file(variable_name: str) -> Path | None:
     except OSError as error:
         raise BrowserError(f"{variable_name} could not be resolved: {error}") from error
     if not resolved.is_relative_to(media_dir) or not resolved.is_file():
-        raise BrowserError(f"{variable_name} must name a regular file inside {media_dir}")
+        raise BrowserError(
+            f"{variable_name} must name a regular file inside {media_dir}"
+        )
     return resolved
 
 
@@ -586,7 +602,9 @@ def _virtual_media_upload_max_bytes() -> int:
     try:
         value = int(raw_value)
     except ValueError as error:
-        raise BrowserError("VIRTUAL_MEDIA_UPLOAD_MAX_BYTES must be a positive integer") from error
+        raise BrowserError(
+            "VIRTUAL_MEDIA_UPLOAD_MAX_BYTES must be a positive integer"
+        ) from error
     if value < 1:
         raise BrowserError("VIRTUAL_MEDIA_UPLOAD_MAX_BYTES must be a positive integer")
     return value
@@ -679,9 +697,7 @@ def _prepare_linux_font_families(config: dict[str, Any]) -> None:
         not isinstance(font, str) for font in configured_fonts
     ):
         raise BrowserError("Camoufox font configuration is invalid")
-    config["fonts"] = sorted(
-        set(configured_fonts).union(_LINUX_BROWSER_FONT_FAMILIES)
-    )
+    config["fonts"] = sorted(set(configured_fonts).union(_LINUX_BROWSER_FONT_FAMILIES))
 
 
 def _refresh_camoufox_environment(
@@ -791,7 +807,9 @@ def _log_browser_postmortem() -> None:
     try:
         proc = subprocess.run(
             ["pgrep", "-af", "camoufox-bin"],
-            capture_output=True, text=True, timeout=2,
+            capture_output=True,
+            text=True,
+            timeout=2,
         )
         alive = proc.stdout.strip() or "<none>"
         log.warning("postmortem: camoufox-bin processes: %s", alive)
@@ -805,10 +823,13 @@ def _log_browser_postmortem() -> None:
     try:
         proc = subprocess.run(
             ["dmesg", "--ctime"],
-            capture_output=True, text=True, timeout=2,
+            capture_output=True,
+            text=True,
+            timeout=2,
         )
         oom_lines = [
-            line for line in proc.stdout.splitlines()[-200:]
+            line
+            for line in proc.stdout.splitlines()[-200:]
             if "killed process" in line.lower()
             or "out of memory" in line.lower()
             or "camoufox" in line.lower()
@@ -832,7 +853,8 @@ def _log_browser_postmortem() -> None:
             meminfo = f.read()
         wanted_keys = ("MemTotal:", "MemAvailable:", "MemFree:", "SwapFree:")
         summary = [
-            line for line in meminfo.splitlines()
+            line
+            for line in meminfo.splitlines()
             if any(line.startswith(k) for k in wanted_keys)
         ]
         log.warning("postmortem: memory: %s", " | ".join(summary))
@@ -898,6 +920,7 @@ class Browser:
         self._state = BrowserState()
         self._fontconfig_directory: tempfile.TemporaryDirectory[str] | None = None
         self._captcha_solver_addon: PreparedCaptchaSolverAddon | None = None
+        self._ublock_lists_checked = False
         self._redis_sync = RedisSync() if RedisSync else None
         self._virtual_media_sources: dict[str, Path | None] = {
             _VIRTUAL_MEDIA_CAMERA: self.config.virtual_camera_file,
@@ -944,7 +967,9 @@ class Browser:
         try:
             await self.apply_color_scheme(page)
         except Exception as error:  # a page closed before it was set up is not fatal
-            log.warning("browser: could not apply color scheme to a new page: %s", error)
+            log.warning(
+                "browser: could not apply color scheme to a new page: %s", error
+            )
 
     @property
     def state(self) -> BrowserState:
@@ -1066,9 +1091,7 @@ class Browser:
     def _virtual_media_kind(kind: str) -> str:
         """Validate the finite virtual-media source kind enum."""
         if kind not in _VIRTUAL_MEDIA_KINDS:
-            raise BrowserError(
-                "virtual media kind must be camera or microphone"
-            )
+            raise BrowserError("virtual media kind must be camera or microphone")
         return kind
 
     @staticmethod
@@ -1078,7 +1101,11 @@ class Browser:
         media_dir: Path,
     ) -> Path:
         """Derive a unique contained target from a safe, typed media filename."""
-        if not isinstance(filename, str) or not filename or filename != filename.strip():
+        if (
+            not isinstance(filename, str)
+            or not filename
+            or filename != filename.strip()
+        ):
             raise BrowserError("virtual media filename must be a non-empty basename")
 
         requested = Path(filename)
@@ -1099,7 +1126,9 @@ class Browser:
         destination = media_dir / f"{uuid.uuid4().hex}{suffix}"
         resolved_destination = destination.resolve(strict=False)
         if not resolved_destination.is_relative_to(media_dir):
-            raise BrowserError("virtual media filename must remain inside VIRTUAL_MEDIA_DIR")
+            raise BrowserError(
+                "virtual media filename must remain inside VIRTUAL_MEDIA_DIR"
+            )
         return resolved_destination
 
     def _decode_virtual_media_upload(self, content_b64: str) -> bytes:
@@ -1573,6 +1602,16 @@ class Browser:
             self._configure_runtime_fontconfig(opts)
             _save_config(config)
 
+            # Once per process: a relaunch after a crash must not wait for it.
+            if not self._ublock_lists_checked:
+                self._ublock_lists_checked = True
+                await asyncio.to_thread(
+                    refresh_ublock_lists,
+                    Path(opts["executable_path"]).parent,
+                    Path(DEFAULT_USER_DATA_DIR),
+                    os.environ.get("PROXY_URL", ""),
+                )
+
             # Add persistent context settings
             opts["user_data_dir"] = DEFAULT_USER_DATA_DIR
 
@@ -1915,9 +1954,7 @@ class Browser:
             )
             return
 
-        wids = sorted(
-            int(w) for w in result.stdout.split() if w.strip().isdigit()
-        )
+        wids = sorted(int(w) for w in result.stdout.split() if w.strip().isdigit())
         if index < 0 or index >= len(wids):
             log.warning(
                 "focus_tab_window: index out of range for window list",
@@ -2014,7 +2051,11 @@ class Browser:
             )
         except (OSError, subprocess.SubprocessError) as error:
             raise BrowserError("failed to move or resize browser window") from error
-        return {"index": index, "window_id": int(window_id), **_window_geometry(window_id)}
+        return {
+            "index": index,
+            "window_id": int(window_id),
+            **_window_geometry(window_id),
+        }
 
     async def _update_state(self) -> None:
         """Update state from current page."""

@@ -109,4 +109,113 @@ test_default_extensions_loaded() {
     return 1
 }
 
-ALL_TESTS+=(test_default_extensions_loaded)
+# The hosts uBlock's filter lists are downloaded from (app/ublock_lists.py).
+readonly FILTER_LIST_HOSTS=(
+    ublockorigin.github.io
+    ublockorigin.pages.dev
+    malware-filter.gitlab.io
+    curbengh.github.io
+    pgl.yoyo.org
+    publicsuffix.org
+)
+readonly UBLOCK_ALLOWED_HOST="allowed-page.test"
+readonly UBLOCK_SHIPPED_HOST="adnxs.com"
+readonly UBLOCK_REFRESHED_HOST="only-in-refreshed-list.test"
+
+# Prints "blocked" or "loaded" for a request to a host that resolves to the
+# container itself, so only an extension can stop it.
+_request_outcome() {
+    local base="$1" host="$2" script
+    script="fetch('http://$host:$INTERNAL_PORT/health', {mode: 'no-cors'})"
+    script+=".then(() => 'loaded', () => 'blocked')"
+    post_to "$base" "{\"action\": \"eval\", \"expression\": \"$script\"}" |
+        jq -r '.data.result'
+}
+
+_wait_for_outcome() {
+    local base="$1" host="$2" expected="$3" name="$4" outcome=""
+    for _ in $(seq 1 "$EXTENSION_STATE_WAIT_SECONDS"); do
+        outcome=$(_request_outcome "$base" "$host")
+        if [ "$outcome" = "$expected" ]; then
+            echo "  OK: $name"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "  FAIL: $name: $host is '$outcome', expected '$expected'"
+    return 1
+}
+
+_open_allowed_page() {
+    local base="$1" resp
+    resp=$(post_to "$base" "{\"action\": \"goto\", \"url\": \"http://$UBLOCK_ALLOWED_HOST:$INTERNAL_PORT/health\"}")
+    assert_success "$resp" "$2"
+}
+
+test_ublock_refreshed_lists() {
+    local name="${CONTAINER_NAME}-ublock-$$" base container_ip host
+    local host_args=()
+    for host in "${FILTER_LIST_HOSTS[@]}" "$UBLOCK_ALLOWED_HOST" \
+        "$UBLOCK_SHIPPED_HOST" "$UBLOCK_REFRESHED_HOST"; do
+        host_args+=(--add-host "$host:127.0.0.1")
+    done
+
+    container_ip=$(start_extra_container "$name" "${host_args[@]}")
+    base="http://${container_ip}:${INTERNAL_PORT}"
+    if ! wait_for_api "$base" 60; then
+        echo "FAIL: browser did not start without the filter list servers"
+        docker logs "$name" 2>&1 | tail -50
+        return 1
+    fi
+    _open_allowed_page "$base" "dead list servers: browser works" || return 1
+    _wait_for_outcome "$base" "$UBLOCK_SHIPPED_HOST" blocked \
+        "dead list servers: shipped lists block" || return 1
+    _wait_for_outcome "$base" "$UBLOCK_REFRESHED_HOST" loaded \
+        "control: host is not blocked before the refresh" || return 1
+
+    # Refresh the installed package with a list that names one more host. The
+    # downloads are replaced; the rebuild and both package writes are the real ones.
+    if ! docker exec -i -u browser "$name" python3 - "$UBLOCK_REFRESHED_HOST" <<'PYTHON'; then
+import sys
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, "/app")
+import ublock_lists
+
+browsers = Path("/home/browser/.cache/camoufox/browsers/official")
+root = next(browsers.glob("*/distribution")).parent
+package = root / "distribution" / "extensions" / ublock_lists.UBLOCK_PACKAGE_NAME
+member = ublock_lists.FILTER_LISTS[0].member
+with zipfile.ZipFile(package) as archive:
+    content = archive.read(member) + f"\n||{sys.argv[1]}^\n".encode()
+with patch.object(ublock_lists, "fetch_lists", return_value={member: content}):
+    ublock_lists.refresh_ublock_lists(root, Path("/userdata"), "")
+PYTHON
+        echo "FAIL: could not refresh the installed package"
+        return 1
+    fi
+
+    docker restart "$name" >/dev/null
+    container_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name")
+    base="http://${container_ip}:${INTERNAL_PORT}"
+    if ! wait_for_api "$base" 60; then
+        echo "FAIL: browser did not start with the refreshed package"
+        docker logs "$name" 2>&1 | tail -50
+        return 1
+    fi
+    _open_allowed_page "$base" "refreshed lists: browser works" || return 1
+    _wait_for_outcome "$base" "$UBLOCK_REFRESHED_HOST" blocked \
+        "refreshed lists: a saved profile blocks the new host" || return 1
+    _wait_for_outcome "$base" "$UBLOCK_SHIPPED_HOST" blocked \
+        "refreshed lists: unchanged lists still block" || return 1
+    _wait_for_outcome "$base" "$UBLOCK_ALLOWED_HOST" loaded \
+        "refreshed lists: other hosts load" || return 1
+    stop_extra_container "$name"
+}
+
+ALL_TESTS+=(
+    test_default_extensions_loaded
+    test_ublock_refreshed_lists
+)
