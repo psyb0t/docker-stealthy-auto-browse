@@ -137,6 +137,7 @@ When `REDIS_URL` is set, each browser observes its cookie jar every second. Webs
 
 - `delete_cookies` on any replica deletes the shared jar and tells every replica to clear its cookies, which logs out the whole fleet.
 - Cookie identity is the combination of name, domain, and path. A changed cookie replaces that identity; a deletion does not clear unrelated cookies.
+- Firefox keeps a separate copy of an embedded site's cookie for each site that embeds it. Only a copy that was not there on the previous check is shared. A received or deleted cookie changes the copy used when the site is opened directly, so `get_cookies` can still list older embedded copies with the same name, domain, and path.
 - A Redis transaction updates `SABROWSE:COOKIES` and publishes on `SABROWSE:UPDATE`. Peers reconcile the authoritative hash after notifications and on their regular poll, so missed notifications can recover.
 - Received changes update the local observation baseline and are not republished as new website changes. Expired records are removed rather than reinstalled.
 - Concurrent independent cookie changes merge. If the shared value changed since a replica's last successful observation, that committed value wins over a conflicting stale browser snapshot. Explicit API `set_cookie` writes are intentional and can replace that value at their Redis serialization point. This is eventual consistency, not a distributed browser transaction.

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.9.8] 2026-12-24
+
+### Fixed
+
+- Browsers sharing cookies through `REDIS_URL` could overwrite each other's cookies forever, even when idle, using most of a CPU core each and writing to disk nonstop. Firefox keeps a separate copy of an embedded site's cookie for each site that embeds it, and the sync took a browser's own older copy for a new change. It now shares only a copy that was not there on the previous check. Upgrade all replicas together, because an older one can keep republishing its copy.
+
 ## [3.9.7] 2026-12-19
 
 ### Fixed

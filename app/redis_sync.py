@@ -64,6 +64,13 @@ def _key(cookie: dict[str, Any]) -> CookieKey:
     return cookie["name"], cookie["domain"], cookie["path"]
 
 
+def _copies(raw_cookies: list[Any]) -> dict[CookieKey, list[dict[str, Any]]]:
+    copies: dict[CookieKey, list[dict[str, Any]]] = {}
+    for cookie in map(_cookie, raw_cookies):
+        copies.setdefault(_key(cookie), []).append(cookie)
+    return copies
+
+
 def _expired(cookie: dict[str, Any]) -> bool:
     return cookie["expires"] != -1 and cookie["expires"] <= time.time()
 
@@ -78,6 +85,11 @@ class RedisSync:
 
     When the shared baseline changed concurrently, the committed Redis value
     wins rather than reviving stale local state.
+
+    Firefox keeps a separate copy of a third-party cookie for each site that
+    embeds it, and cookies() lists every copy without its site. Only a copy that
+    was not there on the previous pass is a change. add_cookies() and filtered
+    clear_cookies() reach only the unpartitioned copy, so the others stay.
     """
 
     def __init__(self) -> None:
@@ -87,7 +99,7 @@ class RedisSync:
         self._poll_task: asyncio.Task | None = None
         self._enabled = bool(REDIS_URL)
         self._cookie_cache: dict[CookieKey, dict[str, Any]] = {}
-        self._observed: dict[CookieKey, dict[str, Any]] = {}
+        self._observed: dict[CookieKey, list[dict[str, Any]]] = {}
         self._context: Any = None
         self._lock = asyncio.Lock()
         self._wake = asyncio.Event()
@@ -195,18 +207,24 @@ class RedisSync:
         self,
         *,
         initial: bool = False,
-        force_keys: set[CookieKey] | None = None,
+        forced: dict[CookieKey, dict[str, Any]] | None = None,
     ) -> None:
         context = self._context
         if context is None or self._redis is None:
             return
-        local = {_key(item): item for item in map(_cookie, await context.cookies())}
+        local = _copies(await context.cookies())
+        forced = forced or {}
         changed = {
             key: value
-            for key, value in local.items()
-            if self._observed.get(key) != value
+            for key, copies in local.items()
+            for value in copies
+            if value not in self._observed.get(key, [])
+        } | forced
+        removed = {
+            key
+            for key, value in self._cookie_cache.items()
+            if key not in changed and value not in local.get(key, [])
         }
-        removed = self._observed.keys() - local.keys()
         for _ in range(COOKIE_SYNC_TRANSACTION_ATTEMPTS):
             async with self._redis.pipeline(transaction=True) as pipeline:
                 await pipeline.watch(COOKIES_KEY)
@@ -232,7 +250,7 @@ class RedisSync:
                         if initial
                         else shared.get(key) == self._cookie_cache.get(key)
                     )
-                    if force_keys and key in force_keys:
+                    if key in forced:
                         may_write = True
                     if may_write and not _expired(value):
                         target[key] = value
@@ -267,18 +285,22 @@ class RedisSync:
 
         if context is not self._context:
             return
-        for key in local.keys() - target.keys():
+        for key in (local.keys() & self._cookie_cache.keys()) - target.keys():
             await context.clear_cookies(
                 name=re.compile(f"^{re.escape(key[0])}$"),
                 domain=re.compile(f"^{re.escape(key[1])}$"),
                 path=re.compile(f"^{re.escape(key[2])}$"),
             )
-        incoming = [value for key, value in target.items() if local.get(key) != value]
+        incoming = [
+            value for key, value in target.items() if value not in local.get(key, [])
+        ]
         if incoming:
             await context.add_cookies(incoming)
         # A concurrent website write must differ from this baseline next pass.
         self._cookie_cache = target
-        self._observed = dict(target)
+        self._observed = local
+        for value in incoming:
+            self._observed.setdefault(_key(value), []).append(value)
         if updates or deleted:
             logger.debug(
                 "Shared cookie changes committed",
@@ -291,15 +313,15 @@ class RedisSync:
             if self._enabled:
                 # Explicit API writes are intentional, not stale jar replay.
                 current = await context.cookies(cookie.get("url"))
-                force_keys = {
-                    _key(item)
-                    for item in current
+                forced = {
+                    _key(item): item
+                    for item in map(_cookie, current)
                     if item["name"] == cookie["name"]
                     and item["value"] == cookie["value"]
                     and ("domain" not in cookie or item["domain"] == cookie["domain"])
                     and ("path" not in cookie or item["path"] == cookie["path"])
                 }
-                await self._synchronize(force_keys=force_keys)
+                await self._synchronize(forced=forced)
 
     async def get_cookies(
         self, context: Any, urls: list[str] | None = None

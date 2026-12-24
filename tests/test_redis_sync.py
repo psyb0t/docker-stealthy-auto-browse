@@ -29,6 +29,8 @@ TEST_COOKIE = {
 }
 TEST_TIMEOUT_SECONDS = 5
 TEST_POLL_SECONDS = 0.05
+TEST_SETTLE_POLLS = 10
+TEST_IDLE_POLLS = 20
 
 
 class CookieValidationTests(unittest.TestCase):
@@ -64,11 +66,22 @@ class CookieValidationTests(unittest.TestCase):
 
 
 class BrowserJar:
-    """Browser boundary double; Redis remains the real infrastructure."""
+    """Browser boundary double; Redis remains the real infrastructure.
+
+    Firefox keeps a separate copy of a third-party cookie for each site that
+    embeds it. cookies() returns every copy without saying which site it belongs
+    to, in any order. add_cookies() and filtered clear_cookies() only reach the
+    unpartitioned copy. The embedded copies come last here.
+    """
 
     def __init__(self):
         self.jar = {}
+        self.embedded = {}
         self.fail = False
+
+    def set_embedded_cookie(self, cookie, top_level_site):
+        key = (cookie["name"], cookie["domain"], cookie["path"], top_level_site)
+        self.embedded[key] = copy.deepcopy(cookie)
 
     async def cookies(self, urls=None):
         if self.fail:
@@ -76,7 +89,7 @@ class BrowserJar:
         return copy.deepcopy(
             [
                 c
-                for c in self.jar.values()
+                for c in [*self.jar.values(), *self.embedded.values()]
                 if c["expires"] == -1 or c["expires"] > time.time()
             ]
         )
@@ -88,6 +101,8 @@ class BrowserJar:
             )
 
     async def clear_cookies(self, **filters):
+        if not filters:
+            self.embedded.clear()
         for key, cookie in list(self.jar.items()):
             if all(
                 pattern.fullmatch(cookie[field]) for field, pattern in filters.items()
@@ -156,6 +171,66 @@ class RedisReconciliationTests(unittest.IsolatedAsyncioTestCase):
         await self.jars[0].clear_cookies()
         await self.converge([])
         self.assertEqual(await self.client.hlen(redis_sync.COOKIES_KEY), 0)
+
+    async def test_embedded_cookie_copies_do_not_loop(self):
+        for index, jar in enumerate(self.jars):
+            jar.set_embedded_cookie(
+                {**TEST_COOKIE, "value": f"embedded-{index}"},
+                f"site-{index}.example",
+            )
+        await self.assert_no_updates()
+
+    async def assert_no_updates(self):
+        await asyncio.sleep(TEST_POLL_SECONDS * TEST_SETTLE_POLLS)
+
+        updates = 0
+        async with self.client.pubsub() as observer:
+            await observer.subscribe(redis_sync.UPDATE_CHANNEL)
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + TEST_POLL_SECONDS * TEST_IDLE_POLLS
+            while (remaining := deadline - loop.time()) > 0:
+                message = await observer.get_message(
+                    ignore_subscribe_messages=True,
+                    timeout=remaining,
+                )
+                if message is not None:
+                    updates += 1
+
+        self.assertEqual(updates, 0, "idle browsers must stop publishing cookies")
+
+    async def test_changes_propagate_past_embedded_copies(self):
+        for index, jar in enumerate(self.jars):
+            jar.set_embedded_cookie(
+                {**TEST_COOKIE, "value": f"embedded-{index}"},
+                f"site-{index}.example",
+            )
+        await self.assert_no_updates()
+
+        refreshed = {**TEST_COOKIE, "value": "embedded-refresh"}
+        self.jars[0].set_embedded_cookie(refreshed, "site-0.example")
+        await self.wait_unpartitioned(self.jars[1], refreshed)
+
+        updated = {**TEST_COOKIE, "value": "website-update"}
+        await self.jars[1].add_cookies([updated])
+        await self.wait_unpartitioned(self.jars[0], updated)
+
+        embedded = {**TEST_COOKIE, "value": "embedded-1"}
+        await self.syncs[1].set_cookie(embedded, self.jars[1])
+        await self.wait_unpartitioned(self.jars[0], embedded)
+
+        await self.jars[0].clear_cookies(name=re.compile("^session$"))
+        await self.wait_unpartitioned(self.jars[1], None)
+        await self.assert_no_updates()
+        self.assertEqual(await self.client.hlen(redis_sync.COOKIES_KEY), 0)
+
+    async def wait_unpartitioned(self, jar, expected):
+        key = (TEST_COOKIE["name"], TEST_COOKIE["domain"], TEST_COOKIE["path"])
+
+        async def wait():
+            while jar.jar.get(key) != expected:
+                await asyncio.sleep(TEST_POLL_SECONDS)
+
+        await asyncio.wait_for(wait(), TEST_TIMEOUT_SECONDS)
 
     async def test_distinct_paths_concurrent_writes_and_late_join(self):
         cookies = [TEST_COOKIE, {**TEST_COOKIE, "path": "/other", "value": "other"}]
